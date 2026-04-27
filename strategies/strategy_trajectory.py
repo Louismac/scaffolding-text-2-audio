@@ -11,7 +11,7 @@ import time
 from typing import List, Dict, Tuple, Optional
 
 from .base import MusicGenBase, PerformanceMetrics, load_musicgen_melody_model
-from .simulation import UserEvent, StrategySimulator
+from .simulation import UserEvent
 
 
 class TrajectoryPreGeneration(MusicGenBase):
@@ -756,119 +756,4 @@ def create_trajectory_timeline() -> List[UserEvent]:
     ]
 
 
-class TrajectoryStrategySimulator(StrategySimulator):
-    """
-    Simulator for Trajectory Pre-Generation Strategy.
-    Pre-generated tree with different modifier dimensions per depth.
-    Bidirectional navigation and explicit extension at leaves.
-    """
-
-    def __init__(self, strategy: TrajectoryPreGeneration, buffer_duration: float = 4.0):
-        super().__init__(strategy, buffer_duration)
-        self.tree: Optional[Dict] = None
-        self.current_node: Optional[Dict] = None
-        self.path_taken: List[Tuple[str, str]] = []  # (dimension, modifier) pairs
-
-    def pre_generate(self, base_prompt: str, depth: int = 2) -> float:
-        """Pre-generate the trajectory tree. Returns generation time."""
-        start = time.time()
-        self.tree, _ = self.strategy.generate_branching_tree(
-            base_prompt, depth=depth, buffer_duration=self.buffer_duration
-        )
-        self.current_node = self.tree
-        return time.time() - start
-
-    def handle_event(self, event: UserEvent, generation_time_override: Optional[float] = None) -> Tuple[Optional[float], str]:
-        if event.action == "play_root":
-            if self.tree is None:
-                return None, "ERROR: Tree not pre-generated"
-            self.current_node = self.tree
-            self.path_taken = []
-            return None, "Playing root node (instant - pre-generated)"
-
-        elif event.action == "select_parent":
-            # Bidirectional navigation - go back up the tree
-            if self.current_node is None:
-                return None, "ERROR: No current node"
-            parent = self.current_node.get("parent")
-            if parent is None:
-                return None, "Already at root - staying here (loops)"
-            self.current_node = parent
-            if self.path_taken:
-                self.path_taken.pop()
-            dim = parent.get("dimension", "root")
-            return None, f"Moved to parent at depth {parent.get('level', 0)} (instant)"
-
-        elif event.action == "extend_tree":
-            # Explicitly extend tree at current leaf
-            if self.current_node is None:
-                return None, "ERROR: No current node"
-
-            if self.current_node.get("children"):
-                return None, "Not at leaf - already has children"
-
-            # Get the dimension for the next level
-            next_level = self.current_node.get("level", 0) + 1
-            next_dim = self.strategy.get_dimension_for_depth(next_level)
-            num_branches = len(self.strategy.MODIFIER_PRESETS.get(next_dim, []))
-
-            if generation_time_override:
-                gen_time = generation_time_override * num_branches
-            else:
-                start = time.time()
-                self.strategy.extend_node(
-                    self.current_node,
-                    duration=self.buffer_duration
-                )
-                gen_time = time.time() - start
-
-            # Select branch if modifier provided
-            modifier = event.payload.get("modifier", "") if isinstance(event.payload, dict) else ""
-            children = self.current_node.get("children", [])
-
-            if children:
-                selected = None
-                if modifier:
-                    for child in children:
-                        if modifier.lower() in (child.get("modifier") or "").lower():
-                            selected = child
-                            break
-                if selected is None:
-                    selected = children[0]
-
-                self.current_node = selected
-                self.path_taken.append((next_dim, selected.get("modifier", "")))
-                return gen_time, f"Extended tree [{next_dim}] and selected: {selected.get('modifier', '')[:30]}..."
-
-            return gen_time, "Extended tree but no children generated"
-
-        elif event.action == "select_branch":
-            if self.current_node is None:
-                return None, "ERROR: No current node"
-
-            modifier = event.payload.get("modifier", "") if isinstance(event.payload, dict) else ""
-            children = self.current_node.get("children", [])
-
-            # At a leaf - DON'T auto-extend, just stay here (will loop)
-            if not children:
-                return None, f"At leaf - no children (use extend_tree to go deeper, or loops)"
-
-            # Find matching branch among existing children
-            for child in children:
-                if modifier.lower() in (child.get("modifier") or "").lower():
-                    self.current_node = child
-                    dim = child.get("dimension", "")
-                    self.path_taken.append((dim, modifier))
-                    return None, f"Switched to [{dim}] {modifier[:30]}... (instant)"
-
-            # Default to first branch if no match
-            first_child = children[0]
-            self.current_node = first_child
-            dim = first_child.get("dimension", "")
-            self.path_taken.append((dim, first_child.get("modifier", "")))
-            return None, f"No match for '{modifier}', defaulted to [{dim}] first branch (instant)"
-
-        return None, f"Unknown action: {event.action}"
-
-    def get_playback_behavior(self) -> str:
-        return "looping at leaves, bidirectional tree navigation"
+    

@@ -10,7 +10,7 @@ import time
 from typing import List, Dict, Tuple, Optional, Any
 
 from .base import MusicGenBase, PerformanceMetrics
-from .simulation import UserEvent, StrategySimulator
+from .simulation import UserEvent
 
 
 class CrossfadingStrategy(MusicGenBase):

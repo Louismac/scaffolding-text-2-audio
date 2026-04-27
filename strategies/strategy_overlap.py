@@ -10,7 +10,7 @@ import time
 from typing import List, Tuple, Optional
 
 from .base import MusicGenBase, PerformanceMetrics
-from .simulation import UserEvent, StrategySimulator
+from .simulation import UserEvent
 
 
 class OverlappingStreamingStrategy(MusicGenBase):

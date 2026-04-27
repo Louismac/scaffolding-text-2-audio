@@ -65,15 +65,6 @@ def create_baseline_timeline() -> List[UserEvent]:
 def create_sample_performance(style: str = "responsive") -> List[UserEvent]:
     """
     Create sample user event sequences for testing.
-
-    For strategy-specific timelines, use:
-    - create_loop_timeline()
-    - create_trajectory_timeline()
-    - create_overlap_timeline()
-    - create_crossfade_timeline()
-    - create_param_space_timeline()
-    - create_granular_timeline()
-    - create_baseline_timeline()
     """
     if style == "responsive":
         return [

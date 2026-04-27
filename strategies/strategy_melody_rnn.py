@@ -14,7 +14,7 @@ import time
 from typing import List, Dict, Tuple, Optional
 
 from .base import MusicGenBase
-from .simulation import UserEvent, StrategySimulator
+from .simulation import UserEvent
 
 
 class MelodyRNNStrategy(MusicGenBase):
@@ -245,45 +245,3 @@ def create_melody_rnn_timeline(bpm: float = 120.0,
                   {"num_steps": 4 * steps_per_quarter, "temperature": 1.0}),
     ]
 
-
-# ----------------------------------------------------------------------
-# Legacy StrategySimulator wrapper
-# ----------------------------------------------------------------------
-
-class MelodyRNNStrategySimulator(StrategySimulator):
-    """
-    Simulator for MelodyRNN strategy.
-    Audio loops the current buffer until the next continuation is ready.
-    """
-
-    def __init__(self, strategy: MelodyRNNStrategy,
-                 buffer_duration: float = 4.0):
-        super().__init__(strategy, buffer_duration)
-        self.is_looping = True
-        self.temperature = 1.0
-        self.num_steps = 4 * strategy.steps_per_quarter  # one bar
-
-    def handle_event(self, event: UserEvent,
-                     generation_time_override: Optional[float] = None
-                     ) -> Tuple[Optional[float], str]:
-        if event.action == "continue_melody":
-            num_steps = event.payload.get("num_steps", self.num_steps)
-            temperature = event.payload.get("temperature", self.temperature)
-            self.temperature = temperature
-            self.num_steps = num_steps
-
-            duration = num_steps * self.strategy.step_duration
-
-            start = time.time()
-            self.strategy.handle_generation_event(
-                event, {}, self.buffer_duration, generation_time_override)
-            gen_time = time.time() - start
-
-            return (gen_time,
-                    f"Generated {num_steps} steps ({duration:.1f}s) "
-                    f"temp={temperature}")
-
-        return None, f"Unknown action: {event.action}"
-
-    def get_playback_behavior(self) -> str:
-        return "looping (current melody loops until new continuation ready)"

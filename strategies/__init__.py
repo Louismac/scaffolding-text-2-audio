@@ -2,7 +2,7 @@ from .base import PerformanceMetrics, load_musicgen_model, load_musicgen_melody_
 
 from .simulation import (
     UserEvent, AudioSegment, SimulationSnapshot, SimulationResults,
-    RealtimePerformanceSimulator, StrategySimulator,
+    RealtimePerformanceSimulator,
     save_all_results, load_all_results, plot_simulation_results,
 )
 
